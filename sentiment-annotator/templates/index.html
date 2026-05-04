@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TAGCOL — Sentiment Annotator</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0c;--sur:#101013;--sur2:#18181c;--bdr:#232328;--bdr2:#2e2e35;
+  --text:#d0d0da;--muted:#70708a;--dim:#3a3a45;
+  --pos:#52e09c;--neg:#f06070;--neu:#7eb8f0;--warn:#f0c040;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--bdr2)}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* layout */
+header{height:44px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--sur);flex-shrink:0}
+.logo{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.16em;color:var(--text)}
+.hbadge{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.06em}
+.tabs{display:flex;border-bottom:1px solid var(--bdr);background:var(--sur);flex-shrink:0}
+.tab{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:0 16px;height:34px;display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;user-select:none}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--text);border-bottom-color:var(--pos)}
+.app{display:flex;height:calc(100vh - 78px);overflow:hidden}
+.side{width:280px;flex-shrink:0;border-right:1px solid var(--bdr);display:flex;flex-direction:column;overflow-y:auto;background:var(--sur)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.panel{display:none;flex:1;flex-direction:column;overflow:hidden}
+.panel.on{display:flex}
+
+/* sidebar pane */
+.pane{padding:12px 16px;border-bottom:1px solid var(--bdr)}
+.plbl{font-family:var(--mono);font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.plbl::after{content:'';flex:1;height:1px;background:var(--bdr)}
+
+/* upload */
+.drop{border:1px dashed var(--bdr2);border-radius:3px;padding:20px 14px;text-align:center;cursor:pointer;position:relative}
+.drop:hover,.drop.over{border-color:var(--bdr2);background:var(--sur2)}
+.drop.got{border-style:solid;border-color:var(--muted)}
+.drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-title{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.drop-sub{font-size:11px;color:var(--dim);margin-top:3px}
+.fname{font-family:var(--mono);font-size:10px;color:var(--text);margin-top:5px;word-break:break-all;display:none}
+
+/* toggle */
+.trow{display:flex;align-items:center;justify-content:space-between}
+.tlbl{font-size:12px;color:var(--muted)}
+.tsub{font-size:11px;color:var(--dim);margin-top:1px}
+.tog{position:relative;width:32px;height:18px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0}
+.sldr{position:absolute;cursor:pointer;inset:0;background:var(--sur2);border:1px solid var(--bdr2);border-radius:18px;transition:.15s}
+.sldr::before{content:'';position:absolute;height:12px;width:12px;left:2px;bottom:2px;background:var(--dim);border-radius:50%;transition:.15s}
+input:checked+.sldr{background:var(--text);border-color:var(--text)}
+input:checked+.sldr::before{transform:translateX(14px);background:var(--bg)}
+
+/* buttons */
+.btn{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.08em;padding:8px 12px;border:1px solid var(--bdr2);background:var(--sur2);color:var(--muted);cursor:pointer;border-radius:3px;text-align:center;text-transform:uppercase;width:100%;display:block;transition:color .1s,background .1s}
+.btn:hover{background:var(--sur2);color:var(--text);border-color:var(--bdr2)}
+.btn:disabled{opacity:.3;cursor:not-allowed}
+.btn-p{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:700}
+.btn-p:hover{background:#b8b8c8;border-color:#b8b8c8;color:var(--bg)}
+.btn-p:disabled{background:var(--sur2);color:var(--muted);border-color:var(--bdr2)}
+.btn-dl{display:block;width:100%;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.08em;padding:9px;border:1px solid rgba(82,224,156,.3);color:var(--pos);background:transparent;cursor:pointer;border-radius:3px;text-align:center;text-transform:uppercase;text-decoration:none;transition:background .1s}
+.btn-dl:hover{background:rgba(82,224,156,.08)}
+.btn-sm{font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:7px 12px;border:1px solid var(--bdr2);background:transparent;color:var(--muted);cursor:pointer;border-radius:3px;text-transform:uppercase;transition:color .1s}
+.btn-sm:hover{color:var(--text)}
+.btn-save{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.08em;padding:7px 16px;border:1px solid rgba(82,224,156,.3);color:var(--pos);background:transparent;cursor:pointer;border-radius:3px;text-transform:uppercase;transition:background .1s;white-space:nowrap}
+.btn-save:hover{background:rgba(82,224,156,.08)}
+.btn-save:disabled{opacity:.3;cursor:not-allowed}
+
+/* layers */
+.layers{display:flex;flex-direction:column;gap:4px}
+.lrow{display:flex;align-items:center;gap:8px}
+.ldot{width:5px;height:5px;border-radius:50%;background:var(--pos);flex-shrink:0}
+.lname{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--text);flex:1}
+.lstatus{font-family:var(--mono);font-size:9px;color:var(--dim)}
+
+/* sidebar stats */
+.sstat-row{display:flex;justify-content:space-between;padding:2px 0}
+.sstat-k{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.sstat-v{font-family:var(--mono);font-size:10px}
+
+/* annotate main */
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:6px;padding:40px;text-align:center}
+.cglyph{font-family:var(--mono);font-size:24px;color:var(--dim);margin-bottom:4px}
+.ctitle{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.csub{font-size:11px;color:var(--dim);max-width:260px}
+.spin{width:24px;height:24px;border:2px solid var(--bdr2);border-top-color:var(--text);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* stats grid */
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--bdr);border-bottom:1px solid var(--bdr);flex-shrink:0}
+.scell{background:var(--bg);padding:10px 14px}
+.sval{font-family:var(--mono);font-size:20px;font-weight:600;letter-spacing:-.02em;margin-bottom:1px}
+.skey{font-family:var(--mono);font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.c-pos{color:var(--pos)}.c-neg{color:var(--neg)}.c-neu{color:var(--neu)}.c-warn{color:var(--warn)}.c-acc{color:var(--text)}
+
+/* dist */
+.dist{padding:14px 18px;border-bottom:1px solid var(--bdr)}
+.dist-title{font-family:var(--mono);font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.drow{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.dlbl{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;width:48px}
+.dtrack{flex:1;height:4px;background:var(--sur2);border-radius:2px;overflow:hidden}
+.dfill{height:100%;border-radius:2px;transition:width .4s}
+.dcnt{font-family:var(--mono);font-size:9px;color:var(--dim);width:36px;text-align:right}
+
+/* note */
+.note{display:flex;gap:7px;align-items:flex-start;padding:9px 11px;border-radius:3px;margin:14px 18px;border:1px solid}
+.note-w{background:rgba(240,192,64,.05);border-color:rgba(240,192,64,.15)}
+.note-i{background:rgba(126,184,240,.05);border-color:rgba(126,184,240,.12)}
+.note-icon{font-family:var(--mono);font-size:10px;flex-shrink:0;margin-top:1px}
+.note-w .note-icon{color:var(--warn)}
+.note-i .note-icon{color:var(--neu)}
+.note-text{font-size:11px;color:var(--muted);line-height:1.6}
+.note-text strong{color:var(--warn)}
+.note-i .note-text strong{color:var(--neu)}
+
+/* results scroll area */
+.res-scroll{flex:1;overflow-y:auto}
+.res-header{padding:10px 18px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.res-ok{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--pos)}
+.res-time{font-family:var(--mono);font-size:9px;color:var(--dim)}
+.dl-wrap{padding:14px 18px;border-bottom:1px solid var(--bdr)}
+
+/* ── VIEWER ── */
+.vtoolbar{padding:8px 14px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;gap:8px;flex-shrink:0;background:var(--sur)}
+.vsearch{flex:1;background:var(--sur2);border:1px solid var(--bdr2);border-radius:3px;padding:5px 9px;font-family:var(--mono);font-size:10px;color:var(--text);outline:none;letter-spacing:.03em}
+.vsearch::placeholder{color:var(--dim)}
+.vfbtn{font-family:var(--mono);font-size:9px;letter-spacing:.06em;padding:4px 8px;border-radius:3px;border:1px solid var(--bdr2);background:transparent;color:var(--dim);cursor:pointer;text-transform:uppercase;transition:color .1s,border-color .1s}
+.vfbtn:hover{color:var(--muted);border-color:var(--bdr2)}
+.vfbtn.on{color:var(--text);border-color:var(--bdr2);background:var(--sur2)}
+.vfbtn.fp.on{color:var(--pos);border-color:rgba(82,224,156,.35);background:rgba(82,224,156,.06)}
+.vfbtn.fn.on{color:var(--neg);border-color:rgba(240,96,112,.35);background:rgba(240,96,112,.06)}
+.vfbtn.fnu.on{color:var(--neu);border-color:rgba(126,184,240,.35);background:rgba(126,184,240,.06)}
+.vfbtn.fh.on{color:var(--warn);border-color:rgba(240,192,64,.35);background:rgba(240,192,64,.06)}
+.vcnt{font-family:var(--mono);font-size:9px;color:var(--dim);flex-shrink:0}
+
+.vstats{display:flex;gap:1px;background:var(--bdr);border-bottom:1px solid var(--bdr);flex-shrink:0}
+.vsstat{flex:1;background:var(--bg);padding:8px 12px;text-align:center}
+.vsval{font-family:var(--mono);font-size:15px;font-weight:600;letter-spacing:-.02em;margin-bottom:1px}
+.vskey{font-family:var(--mono);font-size:7px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+
+.twrap{flex:1;overflow-y:auto}
+table{width:100%;border-collapse:collapse}
+thead{position:sticky;top:0;z-index:5;background:var(--sur)}
+th{font-family:var(--mono);font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:7px 12px;text-align:left;border-bottom:1px solid var(--bdr);white-space:nowrap;font-weight:500}
+tr{border-bottom:1px solid var(--bdr)}
+tr:hover{background:var(--sur2)}
+tr.hrow{background:rgba(240,192,64,.02)}
+tr.hrow:hover{background:rgba(240,192,64,.04)}
+tr.focused-row{background:rgba(126,184,240,.06) !important;outline:1px solid rgba(126,184,240,.2)}
+td{padding:7px 12px;font-size:12px;vertical-align:middle}
+.td-id{font-family:var(--mono);font-size:10px;color:var(--muted);width:50px}
+
+/* ── TEXT CELL — full readable text, no truncation ── */
+.td-txt{
+  white-space:normal;
+  word-break:break-word;
+  line-height:1.55;
+  min-width:220px;
+  font-size:12.5px;
+  color:var(--text);
+}
+
+.td-lang{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+
+/* sentiment pills */
+.spills{display:flex;gap:3px}
+.sp{font-family:var(--mono);font-size:8px;letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:2px;border:1px solid var(--bdr2);background:transparent;color:var(--muted);cursor:pointer;transition:color .08s,border-color .08s,background .08s}
+.sp:hover{color:var(--text);border-color:var(--bdr2)}
+.sp.ap{border-color:rgba(82,224,156,.4);color:var(--pos);background:rgba(82,224,156,.06)}
+.sp.an{border-color:rgba(240,96,112,.4);color:var(--neg);background:rgba(240,96,112,.06)}
+.sp.anu{border-color:rgba(126,184,240,.4);color:var(--neu);background:rgba(126,184,240,.06)}
+
+/* cycling sentiment badge — click to cycle */
+.sent-badge{
+  font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;
+  padding:4px 8px;border-radius:2px;border:1px solid var(--bdr2);
+  background:transparent;color:var(--muted);cursor:pointer;
+  transition:color .08s,border-color .08s,background .08s;
+  white-space:nowrap;user-select:none;
+}
+.sent-badge:hover{opacity:.85}
+.sent-badge.bp{border-color:rgba(82,224,156,.4);color:var(--pos);background:rgba(82,224,156,.06)}
+.sent-badge.bn{border-color:rgba(240,96,112,.4);color:var(--neg);background:rgba(240,96,112,.06)}
+.sent-badge.bnu{border-color:rgba(126,184,240,.4);color:var(--neu);background:rgba(126,184,240,.06)}
+
+/* conf */
+.cbw{display:flex;align-items:center;gap:4px}
+.cbar{height:3px;border-radius:2px;background:var(--sur2);width:40px;overflow:hidden}
+.cfil{height:100%;border-radius:2px}
+.cval{font-family:var(--mono);font-size:9px;color:var(--dim);width:28px}
+
+/* flags */
+.flags{display:flex;gap:3px;flex-wrap:wrap}
+.flag{font-family:var(--mono);font-size:8px;padding:2px 4px;border-radius:2px;text-transform:uppercase}
+.fh{color:var(--warn);border:1px solid rgba(240,192,64,.3)}
+.fu{color:var(--neg);border:1px solid rgba(240,96,112,.3)}
+.fe{color:var(--warn);border:1px solid rgba(240,192,64,.3)}
+.fsk{color:var(--muted);border:1px solid rgba(112,112,138,.3)}
+
+/* delete button */
+.btn-del{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:2px;border:1px solid rgba(240,96,112,.25);background:transparent;color:var(--neg);cursor:pointer;opacity:.45;transition:opacity .1s,background .1s}
+.btn-del:hover{opacity:1;background:rgba(240,96,112,.08)}
+
+.savebar{padding:8px 14px;border-top:1px solid var(--bdr);display:flex;align-items:center;gap:10px;flex-shrink:0;background:var(--sur)}
+.saveinfo{font-family:var(--mono);font-size:10px;color:var(--muted);flex:1}
+.saveinfo strong{color:var(--warn)}
+
+/* ── PAGINATION ── */
+.pagination{
+  display:flex;align-items:center;gap:6px;padding:8px 14px;
+  border-top:1px solid var(--bdr);flex-shrink:0;background:var(--sur);
+  justify-content:center;
+}
+.pgbtn{
+  font-family:var(--mono);font-size:10px;letter-spacing:.06em;
+  padding:4px 9px;border-radius:3px;border:1px solid var(--bdr2);
+  background:transparent;color:var(--muted);cursor:pointer;
+  transition:color .1s,border-color .1s,background .1s;
+  text-transform:uppercase;
+}
+.pgbtn:hover:not(:disabled){color:var(--text);border-color:var(--bdr2);background:var(--sur2)}
+.pgbtn:disabled{opacity:.3;cursor:not-allowed}
+.pgbtn.pgactive{color:var(--text);border-color:var(--bdr2);background:var(--sur2)}
+.pg-info{font-family:var(--mono);font-size:10px;color:var(--dim);margin:0 6px}
+.pg-jumper{
+  background:var(--sur2);border:1px solid var(--bdr2);border-radius:3px;
+  padding:3px 6px;font-family:var(--mono);font-size:10px;color:var(--text);
+  outline:none;width:46px;text-align:center;
+}
+.pg-size-sel{
+  background:var(--sur2);border:1px solid var(--bdr2);border-radius:3px;
+  padding:3px 5px;font-family:var(--mono);font-size:10px;color:var(--muted);
+  outline:none;cursor:pointer;
+}
+
+/* ── KEYBOARD SHORTCUT HINT BAR ── */
+.kb-hint{
+  display:flex;align-items:center;gap:10px;padding:5px 14px;
+  border-bottom:1px solid var(--bdr);background:var(--bg);flex-shrink:0;
+  flex-wrap:wrap;
+}
+.kb-item{display:flex;align-items:center;gap:4px}
+.kbkey{
+  font-family:var(--mono);font-size:9px;padding:2px 5px;
+  border:1px solid var(--bdr2);border-radius:2px;background:var(--sur2);
+  color:var(--text);letter-spacing:.04em;
+}
+.kblbl{font-family:var(--mono);font-size:9px;color:var(--dim)}
+.kb-sep{width:1px;height:14px;background:var(--bdr2)}
+.kb-focus-info{font-family:var(--mono);font-size:9px;color:var(--dim);margin-left:auto}
+
+/* toast */
+.toast{position:fixed;bottom:16px;right:16px;background:var(--sur2);border:1px solid var(--bdr2);color:var(--text);font-family:var(--mono);font-size:10px;padding:8px 13px;border-radius:3px;z-index:99;opacity:0;transform:translateY(4px);transition:all .15s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.toast.ok{border-color:rgba(82,224,156,.4);color:var(--pos)}
+.toast.err{border-color:rgba(240,96,112,.4);color:var(--neg)}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">TAGCOL</span>
+  <span class="hbadge" id="hbadge">LEXICON · MORPHOLOGY · RULE · EMOJI</span>
+</header>
+
+<div class="tabs">
+  <div class="tab on" data-tab="annotate">Annotate</div>
+  <div class="tab" data-tab="review">Review &amp; Edit</div>
+</div>
+
+<div class="app">
+
+  <!-- sidebar -->
+  <aside class="side">
+
+    <div class="pane">
+      <div class="plbl">Dataset</div>
+      <div class="drop" id="drop">
+        <input type="file" id="fileInput" accept=".json">
+        <div class="drop-title">Drop or click</div>
+        <div class="drop-sub">.json files only</div>
+        <div class="fname" id="fname"></div>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="plbl">Options</div>
+      <div class="trow">
+        <div>
+          <div class="tlbl">Re-annotate labeled</div>
+          <div class="tsub">Overwrite labeled = true entries</div>
+        </div>
+        <label class="tog">
+          <input type="checkbox" id="reannotate">
+          <span class="sldr"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="plbl">Layers</div>
+      <div class="layers">
+        <div class="lrow"><div class="ldot"></div><div class="lname">1 — Lexicon</div><div class="lstatus">TL + EN</div></div>
+        <div class="lrow"><div class="ldot"></div><div class="lname">2 — Morphology</div><div class="lstatus">AFFIX</div></div>
+        <div class="lrow"><div class="ldot"></div><div class="lname">3 — Rule-based</div><div class="lstatus">NEG/INT</div></div>
+        <div class="lrow"><div class="ldot"></div><div class="lname">4 — Emoji</div><div class="lstatus">SIGNAL</div></div>
+        <div class="lrow"><div class="ldot"></div><div class="lname">5 — Ensemble</div><div class="lstatus">GATED</div></div>
+      </div>
+    </div>
+
+    <div class="pane">
+      <button class="btn btn-p" id="runBtn" disabled>Run Annotator</button>
+    </div>
+
+    <div class="pane" id="sbStats" style="display:none">
+      <div class="plbl">Loaded</div>
+      <div class="sstat-row"><span class="sstat-k">Total</span><span class="sstat-v c-acc" id="sb-total">—</span></div>
+      <div class="sstat-row"><span class="sstat-k">Annotated</span><span class="sstat-v c-acc" id="sb-ann">—</span></div>
+      <div class="sstat-row"><span class="sstat-k">Hard Cases</span><span class="sstat-v c-warn" id="sb-hard">—</span></div>
+      <div style="height:1px;background:var(--bdr);margin:4px 0"></div>
+      <div class="sstat-row"><span class="sstat-k">Positive</span><span class="sstat-v c-pos" id="sb-pos">—</span></div>
+      <div class="sstat-row"><span class="sstat-k">Negative</span><span class="sstat-v c-neg" id="sb-neg">—</span></div>
+      <div class="sstat-row"><span class="sstat-k">Neutral</span><span class="sstat-v c-neu" id="sb-neu">—</span></div>
+      <div class="sstat-row"><span class="sstat-k" style="color:var(--warn)">Edited</span><span class="sstat-v c-warn" id="sb-mod">0</span></div>
+      <div class="sstat-row"><span class="sstat-k" style="color:var(--muted)">Skipped</span><span class="sstat-v" style="color:var(--muted)" id="sb-skip">0</span></div>
+    </div>
+
+  </aside>
+
+  <!-- main -->
+  <main class="main">
+
+    <!-- ANNOTATE TAB -->
+    <div class="panel on" id="pan-annotate">
+
+      <!-- empty -->
+      <div class="center" id="st-empty">
+        <div class="cglyph">◈</div>
+        <div class="ctitle">Ready</div>
+        <div class="csub">Upload a Tagcol .json file and click Run Annotator.</div>
+      </div>
+
+      <!-- processing -->
+      <div class="center" id="st-proc" style="display:none">
+        <div class="spin"></div>
+        <div class="ctitle">Annotating…</div>
+        <div class="csub">Running all 5 layers across your dataset.</div>
+      </div>
+
+      <!-- results -->
+      <div id="st-res" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+        <div class="res-header">
+          <span class="res-ok">✓ Annotation Complete</span>
+          <span class="res-time" id="resTime"></span>
+        </div>
+        <div class="res-scroll">
+          <div class="sgrid">
+            <div class="scell"><div class="sval c-acc" id="s-total">—</div><div class="skey">Total</div></div>
+            <div class="scell"><div class="sval c-acc" id="s-proc">—</div><div class="skey">Annotated</div></div>
+            <div class="scell"><div class="sval c-warn" id="s-hard">—</div><div class="skey">Hard Cases</div></div>
+            <div class="scell"><div class="sval c-pos" id="s-pos">—</div><div class="skey">Positive</div></div>
+            <div class="scell"><div class="sval c-neg" id="s-neg">—</div><div class="skey">Negative</div></div>
+            <div class="scell"><div class="sval c-neu" id="s-neu">—</div><div class="skey">Neutral</div></div>
+          </div>
+          <div class="dist">
+            <div class="dist-title">Distribution</div>
+            <div class="drow"><div class="dlbl">Positive</div><div class="dtrack"><div class="dfill" id="b-pos" style="width:0%;background:var(--pos)"></div></div><div class="dcnt" id="c-pos">0</div></div>
+            <div class="drow"><div class="dlbl">Negative</div><div class="dtrack"><div class="dfill" id="b-neg" style="width:0%;background:var(--neg)"></div></div><div class="dcnt" id="c-neg">0</div></div>
+            <div class="drow"><div class="dlbl">Neutral</div><div class="dtrack"><div class="dfill" id="b-neu" style="width:0%;background:var(--neu)"></div></div><div class="dcnt" id="c-neu">0</div></div>
+          </div>
+          <div class="dl-wrap">
+            <a class="btn-dl" id="dlBtn" href="#" download>↓ Download Annotated JSON</a>
+            <div style="margin-top:7px"><button class="btn-sm" onclick="resetUI()">← Annotate Another File</button></div>
+          </div>
+          <div class="note note-w" id="hardNote" style="display:none">
+            <span class="note-icon">⚠</span>
+            <div class="note-text"><strong id="hardCount">0 hard cases</strong> could not be confidently labeled. Switch to <strong>Review &amp; Edit</strong> to fix them manually.</div>
+          </div>
+          <div class="note note-i">
+            <span class="note-icon">ℹ</span>
+            <div class="note-text">Pre-annotation only. Review in <strong>Review &amp; Edit</strong> before use. Only <code>sentiment</code> and <code>labeled</code> fields are modified.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- error -->
+      <div class="center" id="st-err" style="display:none">
+        <div class="cglyph" style="color:var(--neg)">✕</div>
+        <div class="ctitle" style="color:var(--neg)">Annotation Failed</div>
+        <div class="csub" id="errMsg" style="white-space:pre-wrap;font-family:var(--mono);font-size:10px;max-width:360px"></div>
+        <button class="btn-sm" style="margin-top:8px" onclick="resetUI()">← Try Again</button>
+      </div>
+
+    </div>
+
+    <!-- REVIEW TAB -->
+    <div class="panel" id="pan-review">
+
+      <!-- no data -->
+      <div class="center" id="vw-empty">
+        <div class="cglyph">⊡</div>
+        <div class="ctitle">No Dataset Loaded</div>
+        <div class="csub">Run the annotator, or load an existing annotated JSON below.</div>
+        <div style="margin-top:10px;position:relative">
+          <input type="file" id="vwFileInput" accept=".json" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%">
+          <button class="btn-sm">Load JSON to Review</button>
+        </div>
+      </div>
+
+      <!-- viewer -->
+      <div id="vw-content" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+
+        <div class="vstats">
+          <div class="vsstat"><div class="vsval c-acc" id="vs-total">—</div><div class="vskey">Total</div></div>
+          <div class="vsstat"><div class="vsval c-acc" id="vs-ann">—</div><div class="vskey">Annotated</div></div>
+          <div class="vsstat"><div class="vsval c-warn" id="vs-hard">—</div><div class="vskey">Hard</div></div>
+          <div class="vsstat"><div class="vsval c-pos" id="vs-pos">—</div><div class="vskey">Positive</div></div>
+          <div class="vsstat"><div class="vsval c-neg" id="vs-neg">—</div><div class="vskey">Negative</div></div>
+          <div class="vsstat"><div class="vsval c-neu" id="vs-neu">—</div><div class="vskey">Neutral</div></div>
+        </div>
+
+        <!-- Keyboard shortcut hint bar -->
+        <div class="kb-hint">
+          <div class="kb-item"><span class="kbkey">1</span><span class="kblbl">Positive</span></div>
+          <div class="kb-sep"></div>
+          <div class="kb-item"><span class="kbkey">2</span><span class="kblbl">Negative</span></div>
+          <div class="kb-sep"></div>
+          <div class="kb-item"><span class="kbkey">3</span><span class="kblbl">Neutral</span></div>
+          <div class="kb-sep"></div>
+          <div class="kb-item"><span class="kbkey">Q</span><span class="kblbl">Skip row</span></div>
+          <div class="kb-sep"></div>
+          <div class="kb-item"><span class="kbkey">↑↓</span><span class="kblbl">Move focus</span></div>
+          <div class="kb-sep"></div>
+          <div class="kb-item"><span class="kbkey">Click</span><span class="kblbl">Cycle sentiment</span></div>
+          <span class="kb-focus-info" id="kbFocusInfo">No row focused</span>
+        </div>
+
+        <div class="vtoolbar">
+          <input class="vsearch" id="vsearch" type="text" placeholder="Search id, text, language…">
+          <button class="vfbtn on" data-f="all">All</button>
+          <button class="vfbtn fp" data-f="positive">Pos</button>
+          <button class="vfbtn fn" data-f="negative">Neg</button>
+          <button class="vfbtn fnu" data-f="neutral">Neu</button>
+          <button class="vfbtn fh" data-f="hard">Hard</button>
+          <span class="vcnt" id="vcnt">—</span>
+        </div>
+
+        <div class="twrap" id="twrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:48px">ID</th>
+                <th>Text</th>
+                <th>Lang</th>
+                <th style="width:100px">Sentiment</th>
+                <th style="width:80px">Conf</th>
+                <th style="width:90px">Flags</th>
+                <th style="width:40px"></th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination bar -->
+        <div class="pagination" id="paginationBar">
+          <button class="pgbtn" id="pgFirst" title="First page">«</button>
+          <button class="pgbtn" id="pgPrev" title="Previous page">‹</button>
+          <span class="pg-info" id="pgInfo">—</span>
+          <button class="pgbtn" id="pgNext" title="Next page">›</button>
+          <button class="pgbtn" id="pgLast" title="Last page">»</button>
+          <span style="margin-left:8px;font-family:var(--mono);font-size:9px;color:var(--dim)">Go:</span>
+          <input class="pg-jumper" id="pgJumper" type="number" min="1" placeholder="—">
+          <span style="margin-left:8px;font-family:var(--mono);font-size:9px;color:var(--dim)">Per page:</span>
+          <select class="pg-size-sel" id="pgSize">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+
+        <div class="savebar">
+          <span class="saveinfo" id="saveInfo">No changes yet.</span>
+          <button class="btn-save" id="saveBtn" onclick="doExport()" disabled>↓ Export JSON</button>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE
+let selFile=null, blobUrl=null, vwData=null;
+let mods={}, deleted=new Set(), skipped=new Set();
+let vFilter='all', vSearch='';
+let currentPage=1, pageSize=25;
+let focusedRowIdx=null; // index into filtered() array
+
+// ── TABS
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  const id=t.dataset.tab;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===id));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('on',x.id==='pan-'+id));
+  if(id==='review'&&vwData)renderTable();
+}));
+
+// ── FILE UPLOAD
+const fi=document.getElementById('fileInput'),drop=document.getElementById('drop'),fname=document.getElementById('fname'),runBtn=document.getElementById('runBtn');
+fi.addEventListener('change',()=>fi.files.length&&setFile(fi.files[0]));
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer?.files?.[0];f&&f.name.endsWith('.json')?setFile(f):toast('Only .json files accepted','err')});
+function setFile(f){selFile=f;fname.textContent=f.name;fname.style.display='block';drop.classList.add('got');runBtn.disabled=false}
+
+// viewer file input
+document.getElementById('vwFileInput').addEventListener('change',function(){
+  if(!this.files.length)return;
+  const r=new FileReader();
+  r.onload=e=>{try{const d=JSON.parse(e.target.result);if(!Array.isArray(d))throw 0;loadViewer(d)}catch{toast('Invalid JSON','err')}};
+  r.readAsText(this.files[0]);
+});
+
+// ── RUN ANNOTATOR
+runBtn.addEventListener('click',()=>{
+  if(!selFile)return;
+  showSt('proc');runBtn.disabled=true;
+  const fd=new FormData();
+  fd.append('file',selFile);
+  fd.append('reannotate',document.getElementById('reannotate').checked?'true':'false');
+  fetch('/annotate',{method:'POST',body:fd})
+    .then(async res=>{
+      const sh=res.headers.get('X-Annotation-Stats');
+      const stats=sh?JSON.parse(sh):{};
+      if(!res.ok){const e=await res.json().catch(()=>({error:'Unknown error'}));throw new Error(e.error||'Server error')}
+      const blob=await res.blob();
+      if(blobUrl)URL.revokeObjectURL(blobUrl);
+      blobUrl=URL.createObjectURL(blob);
+      const out=selFile.name.replace('.json','_sentiment.json');
+      document.getElementById('dlBtn').href=blobUrl;
+      document.getElementById('dlBtn').download=out;
+      populateRes(stats);
+      showSt('res');
+      blob.text().then(t=>{try{loadViewer(JSON.parse(t))}catch{}});
+    })
+    .catch(e=>{document.getElementById('errMsg').textContent=e.message||String(e);showSt('err')});
+});
+
+function populateRes(s){
+  const d=s.distribution||{},pos=d.positive||0,neg=d.negative||0,neu=d.neutral||0,tot=s.total||0;
+  setText('s-total',tot);setText('s-proc',s.processed||0);setText('s-hard',s.hard_cases||0);
+  setText('s-pos',pos);setText('s-neg',neg);setText('s-neu',neu);
+  const el=document.getElementById('resTime');if(el)el.textContent=s.elapsed_seconds!=null?s.elapsed_seconds+'s':'';
+  const p=n=>tot>0?Math.round(n/tot*100):0;
+  setW('b-pos',p(pos));setW('b-neg',p(neg));setW('b-neu',p(neu));
+  setText('c-pos',pos);setText('c-neg',neg);setText('c-neu',neu);
+  const h=s.hard_cases||0,hn=document.getElementById('hardNote');
+  if(h>0){setText('hardCount',h+' hard case'+(h!==1?'s':''));hn.style.display='flex'}else{hn.style.display='none'}
+}
+
+function showSt(n){
+  ['empty','proc','res','err'].forEach(x=>{
+    const el=document.getElementById('st-'+x);
+    if(!el)return;
+    el.style.display=x===n?(n==='res'?'flex':'flex'):'none';
+    if(n==='res'&&x==='res')el.style.flexDirection='column';
+  });
+}
+
+function resetUI(){selFile=null;fi.value='';fname.style.display='none';drop.classList.remove('got');runBtn.disabled=true;if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null}showSt('empty')}
+
+// ── VIEWER LOAD
+function loadViewer(data){
+  vwData=data.map((e,i)=>({...e,_i:i,_orig:e.sentiment,_hard:e.hard_case||false}));
+  mods={};deleted=new Set();skipped=new Set();
+  focusedRowIdx=null;
+  currentPage=1;
+  renderVStats();renderTable();
+  document.getElementById('vw-empty').style.display='none';
+  document.getElementById('vw-content').style.display='flex';
+  document.getElementById('sbStats').style.display='block';
+  renderSbStats();
+  toast('Loaded '+data.length+' entries','ok');
+}
+
+// ── STATS
+function vStats(){
+  if(!vwData)return{};
+  const live=vwData.filter(e=>!deleted.has(e.id));
+  const tot=live.length,
+    ann=live.filter(e=>mods[e.id]?.labeled??e.labeled).length,
+    hard=live.filter(e=>e._hard).length,
+    pos=live.filter(e=>(mods[e.id]?.s??e.sentiment)==='positive').length,
+    neg=live.filter(e=>(mods[e.id]?.s??e.sentiment)==='negative').length,
+    neu=live.filter(e=>(mods[e.id]?.s??e.sentiment)==='neutral').length,
+    mod=Object.keys(mods).length,
+    skip=skipped.size;
+  return{tot,ann,hard,pos,neg,neu,mod,skip};
+}
+
+function renderVStats(){
+  const s=vStats();
+  setText('vs-total',s.tot);setText('vs-ann',s.ann);setText('vs-hard',s.hard);
+  setText('vs-pos',s.pos);setText('vs-neg',s.neg);setText('vs-neu',s.neu);
+}
+
+function renderSbStats(){
+  const s=vStats();
+  setText('sb-total',s.tot??'—');setText('sb-ann',s.ann??'—');setText('sb-hard',s.hard??'—');
+  setText('sb-pos',s.pos??'—');setText('sb-neg',s.neg??'—');setText('sb-neu',s.neu??'—');
+  setText('sb-mod',s.mod||0);setText('sb-skip',s.skip||0);
+}
+
+// ── FILTER
+function filtered(){
+  if(!vwData)return[];
+  return vwData.filter(e=>{
+    if(deleted.has(e.id))return false;
+    const s=mods[e.id]?.s??e.sentiment;
+    if(vFilter==='positive'&&s!=='positive')return false;
+    if(vFilter==='negative'&&s!=='negative')return false;
+    if(vFilter==='neutral'&&s!=='neutral')return false;
+    if(vFilter==='hard'&&!e._hard)return false;
+    if(vSearch){
+      const q=vSearch.toLowerCase();
+      if(!String(e.id||'').includes(q)&&!(e.text||'').toLowerCase().includes(q)&&!(e.language_type||'').toLowerCase().includes(q))return false;
+    }
+    return true;
+  });
+}
+
+// ── PAGINATION HELPERS
+function totalPages(rows){return Math.max(1,Math.ceil(rows.length/pageSize))}
+function pageRows(rows){
+  const start=(currentPage-1)*pageSize;
+  return rows.slice(start,start+pageSize);
+}
+
+// ── RENDER TABLE (with pagination)
+function renderTable(){
+  const rows=filtered();
+  const tp=totalPages(rows);
+  if(currentPage>tp)currentPage=tp;
+
+  const pageR=pageRows(rows);
+  setText('vcnt',rows.length+' entr'+(rows.length===1?'y':'ies'));
+
+  const tb=document.getElementById('tbody');
+  if(!rows.length){
+    tb.innerHTML='<tr><td colspan="7" style="text-align:center;padding:28px;font-family:var(--mono);font-size:10px;color:var(--dim)">No entries match filter</td></tr>';
+    renderPagination(rows);
+    return;
+  }
+
+  const frag=document.createDocumentFragment();
+  pageR.forEach((e, pageIdx)=>{
+    const globalIdx=(currentPage-1)*pageSize+pageIdx;
+    const isH=e._hard,isMod=!!mods[e.id],isSk=skipped.has(e.id);
+    const sent=mods[e.id]?.s??e.sentiment;
+    const labeled=mods[e.id]?.labeled??e.labeled;
+    const isFocused=focusedRowIdx===globalIdx;
+
+    let conf=null;
+    if(e.layer_scores?.final&&sent)conf=e.layer_scores.final[sent]??null;
+    const cpct=conf!==null?Math.round(conf*100):null;
+    const cc=cpct>=70?'var(--pos)':cpct>=50?'var(--warn)':'var(--neg)';
+
+    const tr=document.createElement('tr');
+    if(isH)tr.className='hrow';
+    if(isFocused)tr.classList.add('focused-row');
+    tr.dataset.idx=globalIdx;
+    tr.style.cursor='pointer';
+
+    // Sentiment badge class
+    let badgeCls='sent-badge';
+    if(sent==='positive')badgeCls+=' bp';
+    else if(sent==='negative')badgeCls+=' bn';
+    else if(sent==='neutral')badgeCls+=' bnu';
+
+    tr.innerHTML=`
+      <td class="td-id">${esc(String(e.id??''))}</td>
+      <td class="td-txt">${esc(e.text||'')}</td>
+      <td class="td-lang">${esc(e.language_type||'—')}</td>
+      <td>
+        <button class="${badgeCls}" onclick="cycleSent(${JSON.stringify(e.id)},event)" title="Click to cycle sentiment">${sent||'—'}</button>
+      </td>
+      <td>${cpct!==null?`<div class="cbw"><div class="cbar"><div class="cfil" style="width:${cpct}%;background:${cc}"></div></div><span class="cval">${cpct}%</span></div>`:'<span style="font-family:var(--mono);font-size:9px;color:var(--dim)">—</span>'}</td>
+      <td><div class="flags">${isH?'<span class="flag fh">Hard</span>':''}${!labeled?'<span class="flag fu">Unlabeled</span>':''}${isMod?'<span class="flag fe">Edited</span>':''}${isSk?'<span class="flag fsk">Skipped</span>':''}</div></td>
+      <td><button class="btn-del" onclick="del(${JSON.stringify(e.id)},event)" title="Delete entry">×</button></td>`;
+
+    // Click row to focus (but not when clicking buttons)
+    tr.addEventListener('click', ev=>{
+      if(ev.target.closest('button'))return;
+      setFocus(globalIdx);
+    });
+
+    frag.appendChild(tr);
+  });
+  tb.innerHTML='';tb.appendChild(frag);
+
+  renderPagination(rows);
+  updateFocusInfo();
+}
+
+// ── RENDER PAGINATION
+function renderPagination(rows){
+  const tp=totalPages(rows);
+  const start=(currentPage-1)*pageSize+1;
+  const end=Math.min(currentPage*pageSize,rows.length);
+  setText('pgInfo',`${start}–${end} of ${rows.length}`);
+
+  const pgFirst=document.getElementById('pgFirst');
+  const pgPrev=document.getElementById('pgPrev');
+  const pgNext=document.getElementById('pgNext');
+  const pgLast=document.getElementById('pgLast');
+  pgFirst.disabled=currentPage<=1;
+  pgPrev.disabled=currentPage<=1;
+  pgNext.disabled=currentPage>=tp;
+  pgLast.disabled=currentPage>=tp;
+}
+
+// ── PAGINATION CONTROLS
+document.getElementById('pgFirst').addEventListener('click',()=>{currentPage=1;focusedRowIdx=null;renderTable()});
+document.getElementById('pgPrev').addEventListener('click',()=>{if(currentPage>1){currentPage--;focusedRowIdx=null;renderTable()}});
+document.getElementById('pgNext').addEventListener('click',()=>{const tp=totalPages(filtered());if(currentPage<tp){currentPage++;focusedRowIdx=null;renderTable()}});
+document.getElementById('pgLast').addEventListener('click',()=>{currentPage=totalPages(filtered());focusedRowIdx=null;renderTable()});
+
+document.getElementById('pgJumper').addEventListener('keydown',function(e){
+  if(e.key==='Enter'){
+    const v=parseInt(this.value,10),tp=totalPages(filtered());
+    if(!isNaN(v)&&v>=1&&v<=tp){currentPage=v;focusedRowIdx=null;renderTable();this.value=''}
+    else{toast('Invalid page number','err');this.value=''}
+  }
+});
+
+document.getElementById('pgSize').addEventListener('change',function(){
+  pageSize=parseInt(this.value,10);
+  currentPage=1;focusedRowIdx=null;
+  renderTable();
+});
+
+// ── CYCLE SENTIMENT (click on badge cycles pos → neg → neu → null → pos)
+const CYCLE=['positive','negative','neutral',null];
+function cycleSent(id, ev){
+  ev&&ev.stopPropagation();
+  if(!vwData)return;
+  const e=vwData.find(x=>x.id===id);if(!e)return;
+  const cur=mods[id]?.s??e.sentiment;
+  const ci=CYCLE.indexOf(cur);
+  const next=CYCLE[(ci+1)%CYCLE.length];
+  if(next===null&&e._orig===null){delete mods[id]}
+  else{mods[id]={s:next,labeled:next!==null}}
+  renderTable();renderVStats();renderSbStats();updateSaveBar();
+  toast(next?`→ ${next}`:'→ unlabeled');
+}
+
+// ── CHANGE SENTIMENT (direct set, used by keyboard shortcuts)
+function chgById(id, sent){
+  if(!vwData)return;
+  const e=vwData.find(x=>x.id===id);if(!e)return;
+  mods[id]={s:sent,labeled:true};
+  skipped.delete(id);
+  renderTable();renderVStats();renderSbStats();updateSaveBar();
+}
+
+// ── SKIP
+function skipById(id){
+  if(!vwData)return;
+  skipped.add(id);
+  renderTable();renderVStats();renderSbStats();updateSaveBar();
+}
+
+// ── DELETE
+function del(id,ev){
+  ev&&ev.stopPropagation();
+  if(!vwData)return;
+  deleted.add(id);
+  delete mods[id];
+  skipped.delete(id);
+  renderTable();renderVStats();renderSbStats();updateSaveBar();
+  toast('Entry deleted','ok');
+}
+
+// ── FOCUS / KEYBOARD
+function setFocus(idx){
+  focusedRowIdx=idx;
+  renderTable();
+  // Scroll focused row into view
+  const tr=document.querySelector('tr[data-idx="'+idx+'"]');
+  if(tr)tr.scrollIntoView({block:'nearest'});
+  updateFocusInfo();
+}
+
+function updateFocusInfo(){
+  const el=document.getElementById('kbFocusInfo');
+  if(!el)return;
+  if(focusedRowIdx===null){el.textContent='No row focused';return}
+  const rows=filtered();
+  const e=rows[focusedRowIdx];
+  if(!e){el.textContent='No row focused';return}
+  const sent=mods[e.id]?.s??e.sentiment;
+  el.textContent=`Row ${focusedRowIdx+1}/${rows.length} · ID ${e.id} · ${sent||'unlabeled'}`;
+}
+
+function focusedEntry(){
+  if(focusedRowIdx===null)return null;
+  const rows=filtered();
+  return rows[focusedRowIdx]||null;
+}
+
+// navigate to page containing focusedRowIdx
+function ensurePageForIdx(idx){
+  const newPage=Math.floor(idx/pageSize)+1;
+  if(newPage!==currentPage){currentPage=newPage;return true}
+  return false;
+}
+
+document.addEventListener('keydown',e=>{
+  // Only fire when review tab is active and not typing in an input
+  const reviewOn=document.getElementById('pan-review').classList.contains('on');
+  if(!reviewOn)return;
+  const tag=document.activeElement.tagName;
+  if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+
+  const rows=filtered();
+
+  if(e.key==='ArrowDown'||e.key==='j'){
+    e.preventDefault();
+    if(focusedRowIdx===null){setFocus(0);ensurePageForIdx(0);renderTable();return}
+    const next=Math.min(focusedRowIdx+1,rows.length-1);
+    focusedRowIdx=next;
+    ensurePageForIdx(next);
+    renderTable();
+    const tr=document.querySelector('tr[data-idx="'+next+'"]');
+    if(tr)tr.scrollIntoView({block:'nearest'});
+    updateFocusInfo();
+    return;
+  }
+  if(e.key==='ArrowUp'||e.key==='k'){
+    e.preventDefault();
+    if(focusedRowIdx===null){setFocus(0);ensurePageForIdx(0);renderTable();return}
+    const prev=Math.max(focusedRowIdx-1,0);
+    focusedRowIdx=prev;
+    ensurePageForIdx(prev);
+    renderTable();
+    const tr=document.querySelector('tr[data-idx="'+prev+'"]');
+    if(tr)tr.scrollIntoView({block:'nearest'});
+    updateFocusInfo();
+    return;
+  }
+
+  const entry=focusedEntry();
+  if(!entry)return;
+
+  if(e.key==='1'){
+    chgById(entry.id,'positive');
+    advanceFocus(rows);
+  } else if(e.key==='2'){
+    chgById(entry.id,'negative');
+    advanceFocus(rows);
+  } else if(e.key==='3'){
+    chgById(entry.id,'neutral');
+    advanceFocus(rows);
+  } else if(e.key==='q'||e.key==='Q'){
+    skipById(entry.id);
+    advanceFocus(rows);
+  }
+});
+
+function advanceFocus(rows){
+  if(focusedRowIdx===null)return;
+  const next=Math.min(focusedRowIdx+1,rows.length-1);
+  focusedRowIdx=next;
+  ensurePageForIdx(next);
+  renderTable();
+  const tr=document.querySelector('tr[data-idx="'+next+'"]');
+  if(tr)tr.scrollIntoView({block:'nearest'});
+  updateFocusInfo();
+}
+
+// ── SAVE BAR
+function updateSaveBar(){
+  const n=Object.keys(mods).length,d=deleted.size,sk=skipped.size;
+  const si=document.getElementById('saveInfo'),sb=document.getElementById('saveBtn');
+  const parts=[];
+  if(n)parts.push(`<strong>${n} edit${n!==1?'s':''}</strong>`);
+  if(d)parts.push(`<strong>${d} deleted</strong>`);
+  if(sk)parts.push(`${sk} skipped`);
+  si.innerHTML=parts.length?parts.join(', ')+' pending export.':'No changes yet.';
+  sb.disabled=!(n||d);
+}
+
+// ── EXPORT
+function doExport(){
+  if(!vwData)return;
+  const out=vwData.filter(e=>!deleted.has(e.id)).map(e=>{
+    const m=mods[e.id],r={...e};
+    delete r._i;delete r._orig;delete r._hard;
+    if(m){r.sentiment=m.s;r.labeled=m.labeled??true}
+    return r;
+  });
+  const b=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download='tagcol_reviewed.json';a.click();URL.revokeObjectURL(u);
+  toast(`Exported ${out.length} entries (${Object.keys(mods).length} edited, ${deleted.size} deleted)`,'ok');
+}
+
+// ── FILTER BUTTONS
+document.querySelectorAll('.vfbtn').forEach(b=>b.addEventListener('click',()=>{
+  vFilter=b.dataset.f;
+  document.querySelectorAll('.vfbtn').forEach(x=>x.classList.toggle('on',x.dataset.f===vFilter));
+  currentPage=1;focusedRowIdx=null;
+  renderTable();
+}));
+document.getElementById('vsearch').addEventListener('input',function(){
+  vSearch=this.value.trim();
+  currentPage=1;focusedRowIdx=null;
+  renderTable();
+});
+
+// ── HELPERS
+function setText(id,v){const el=document.getElementById(id);if(el)el.textContent=v??'—'}
+function setW(id,p){const el=document.getElementById(id);if(el)el.style.width=p+'%'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function toast(msg,type=''){const el=document.getElementById('toast');el.textContent=msg;el.className='toast show'+(type?' '+type:'');setTimeout(()=>el.classList.remove('show'),2800)}
+
+showSt('empty');
+</script>
+</body>
+</html>

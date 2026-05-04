@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TAGCOL · Reddit</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #0c0c0b;
+  --surface:   #141413;
+  --sur2:      #1c1c1a;
+  --sur3:      #222220;
+  --bdr:       #272724;
+  --bdr2:      #333330;
+  --bdr3:      #444440;
+  --text:      #e2e2dc;
+  --muted:     #7a7a74;
+  --dim:       #444440;
+  --accent:    #e8e8e0;
+  --pos:       #4ade80;
+  --neg:       #f87171;
+  --neu:       #94a3b8;
+  --warn:      #fbbf24;
+  --reddit:    #ff6314;
+  --taglish:   #f59e0b;
+  --tagalog:   #60a5fa;
+  --english:   #a78bfa;
+  --pos-bg:    rgba(74,222,128,0.07);
+  --neg-bg:    rgba(248,113,113,0.07);
+  --warn-bg:   rgba(251,191,36,0.07);
+  --reddit-bg: rgba(255,99,20,0.07);
+  --mono:      'Space Mono', monospace;
+  --sans:      'DM Sans', sans-serif;
+  --r:         4px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+::selection { background: rgba(232,232,224,0.15); }
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bdr2); border-radius: 2px; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── HEADER ── */
+header {
+  border-bottom: 1px solid var(--bdr);
+  padding: 0 24px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 100;
+}
+.h-left { display: flex; align-items: center; gap: 12px; }
+.wordmark { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--accent); }
+.wordmark-sub { font-family: var(--mono); font-size: 10px; color: var(--reddit); letter-spacing: .05em; }
+.vdiv { width: 1px; height: 16px; background: var(--bdr2); }
+.badge {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .1em;
+  color: var(--dim); border: 1px solid var(--bdr2);
+  padding: 2px 7px; border-radius: 2px; text-transform: uppercase;
+}
+.badge.reddit-badge {
+  color: var(--reddit); border-color: rgba(255,99,20,.3);
+  background: var(--reddit-bg);
+}
+.h-right {
+  display: flex; align-items: center; gap: 16px;
+  font-family: var(--mono); font-size: 10px;
+}
+.stat-pill { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.stat-pill span { color: var(--text); font-weight: 700; }
+.stat-pill span.c-taglish { color: var(--taglish); }
+.stat-pill span.c-tagalog { color: var(--tagalog); }
+.stat-pill span.c-english { color: var(--english); }
+.stat-pill span.c-reddit  { color: var(--reddit); }
+
+/* ── LAYOUT ── */
+.app { display: flex; height: calc(100vh - 52px); overflow: hidden; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 340px; flex-shrink: 0;
+  border-right: 1px solid var(--bdr);
+  display: flex; flex-direction: column;
+  overflow-y: auto; background: var(--surface);
+}
+
+/* ── MAIN ── */
+.main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── PANE ── */
+.pane { padding: 16px 20px; border-bottom: 1px solid var(--bdr); }
+.pane-lbl {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .14em;
+  color: var(--dim); text-transform: uppercase; margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.pane-lbl::after { content: ''; flex: 1; height: 1px; background: var(--bdr); }
+
+/* ── INPUT ── */
+.url-input {
+  width: 100%; background: var(--sur2); border: 1px solid var(--bdr2);
+  color: var(--text); font-family: var(--sans); font-size: 13px;
+  padding: 9px 12px; border-radius: var(--r); outline: none;
+  transition: border-color .15s;
+}
+.url-input:focus { border-color: var(--bdr3); }
+.url-input::placeholder { color: var(--dim); }
+.url-input.error { border-color: rgba(248,113,113,.5); }
+
+.limit-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.limit-lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; }
+.limit-input {
+  width: 80px; background: var(--sur2); border: 1px solid var(--bdr2);
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 6px 10px; border-radius: var(--r); outline: none; transition: border-color .15s;
+}
+.limit-input:focus { border-color: var(--bdr3); }
+.limit-hint { font-family: var(--mono); font-size: 9px; color: var(--dim); }
+
+/* ── URL EXAMPLES ── */
+.url-examples { margin-top: 8px; }
+.url-ex-lbl { font-family: var(--mono); font-size: 9px; color: var(--dim); letter-spacing: .06em; margin-bottom: 5px; }
+.url-ex { font-family: var(--mono); font-size: 9px; color: var(--muted); line-height: 1.9; }
+.url-ex span { color: var(--dim); }
+
+/* ── BUTTONS ── */
+.btn {
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+  letter-spacing: .08em; padding: 9px 14px; border: 1px solid var(--bdr2);
+  background: var(--sur2); color: var(--muted); cursor: pointer;
+  border-radius: var(--r); transition: all .13s; white-space: nowrap;
+  text-align: center; text-transform: uppercase;
+  display: flex; align-items: center; gap: 6px; justify-content: center;
+}
+.btn:hover { background: var(--sur3); border-color: var(--bdr3); color: var(--text); }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+.btn-primary {
+  background: var(--reddit); color: #fff; border-color: var(--reddit); width: 100%; margin-top: 10px;
+}
+.btn-primary:hover { background: #e5580f; border-color: #e5580f; color: #fff; }
+.btn-dl {
+  background: var(--pos-bg); border-color: rgba(74,222,128,.25);
+  color: var(--pos); width: 100%; margin-top: 8px;
+}
+.btn-dl:hover { background: rgba(74,222,128,.13); border-color: var(--pos); }
+.btn-dl:disabled { opacity: .25; }
+.btn-clear {
+  color: var(--neg); border-color: transparent; background: transparent;
+  width: 100%; margin-top: 4px;
+}
+.btn-clear:hover { background: var(--neg-bg); border-color: rgba(248,113,113,.35); }
+
+/* ── PROGRESS ── */
+.progress-wrap { margin-top: 10px; display: none; }
+.progress-wrap.visible { display: block; }
+.progress-bar-track { height: 2px; background: var(--bdr2); border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
+.progress-bar-fill {
+  height: 100%; background: var(--reddit); border-radius: 2px;
+  width: 0%; transition: width .3s ease;
+}
+.progress-bar-fill.indeterminate { animation: indeterminate 1.4s ease infinite; width: 40% !important; }
+@keyframes indeterminate { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+.progress-text { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .04em; }
+
+/* ── ERROR ── */
+.err-banner {
+  display: none; align-items: center; gap: 10px; padding: 9px 14px;
+  background: var(--neg-bg); border: 1px solid rgba(248,113,113,.25);
+  border-radius: var(--r); font-family: var(--mono); font-size: 10px;
+  color: var(--neg); margin-top: 10px; letter-spacing: .03em; line-height: 1.5;
+}
+.err-banner.visible { display: flex; }
+
+/* ── FILTER CHIPS ── */
+.lang-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.fchip {
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: .06em;
+  padding: 4px 10px; border-radius: 2px; border: 1px solid var(--bdr2);
+  background: var(--sur2); color: var(--dim); cursor: pointer;
+  transition: all .13s; text-transform: uppercase; user-select: none;
+}
+.fchip:hover { color: var(--text); border-color: var(--bdr3); }
+.fchip.active-taglish { color: var(--taglish); border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.07); }
+.fchip.active-tagalog { color: var(--tagalog); border-color: rgba(96,165,250,.35);  background: rgba(96,165,250,.07); }
+.fchip.active-english { color: var(--english); border-color: rgba(167,139,250,.35); background: rgba(167,139,250,.07); }
+.fchip.active-all     { color: var(--text);    border-color: var(--bdr3);           background: var(--sur3); }
+.fchip-count { font-size: 9px; opacity: .7; margin-left: 3px; }
+
+/* ── SOURCE TAG ── */
+.source-tag {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .06em;
+  color: var(--reddit); border: 1px solid rgba(255,99,20,.25);
+  background: var(--reddit-bg); padding: 3px 8px; border-radius: 2px;
+  margin-top: 8px; display: none; word-break: break-all; line-height: 1.6;
+}
+.source-tag.visible { display: block; }
+
+/* ── TOOLBAR ── */
+.toolbar {
+  padding: 10px 20px; border-bottom: 1px solid var(--bdr);
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+.toolbar-left { display: flex; align-items: center; gap: 12px; }
+.entry-count { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.entry-count .hi { color: var(--text); font-weight: 700; }
+.toolbar-right { display: flex; align-items: center; gap: 8px; }
+.search-wrap { position: relative; }
+.search-input {
+  background: var(--sur2); border: 1px solid var(--bdr2); color: var(--text);
+  font-family: var(--sans); font-size: 12px; padding: 5px 10px 5px 28px;
+  border-radius: var(--r); outline: none; width: 180px; transition: border-color .15s, width .2s;
+}
+.search-input:focus { border-color: var(--bdr3); width: 220px; }
+.search-input::placeholder { color: var(--dim); }
+.search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--dim); pointer-events: none; font-size: 11px; }
+
+/* ── DELETE ALL FILTERED ── */
+.btn-del-filtered {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .07em;
+  padding: 5px 11px; border: 1px solid rgba(248,113,113,.25);
+  background: var(--neg-bg); color: var(--neg); cursor: pointer;
+  border-radius: var(--r); transition: all .13s; text-transform: uppercase;
+  white-space: nowrap;
+}
+.btn-del-filtered:hover { background: rgba(248,113,113,.13); border-color: var(--neg); }
+
+/* ── ENTRIES ── */
+.entries { flex: 1; overflow-y: auto; }
+.entry {
+  border-bottom: 1px solid var(--bdr); border-left: 2px solid transparent;
+  padding: 11px 16px 11px 20px;
+  display: grid; grid-template-columns: 1fr auto;
+  gap: 10px; align-items: start; transition: background .1s;
+  position: relative;
+}
+.entry:hover { background: var(--surface); }
+.entry:hover .del-btn { opacity: 1; }
+.entry.lang-taglish { border-left-color: var(--taglish); }
+.entry.lang-tagalog { border-left-color: var(--tagalog); }
+.entry.lang-english { border-left-color: var(--english); }
+.entry.deleting {
+  animation: fadeSlide .22s ease forwards;
+}
+@keyframes fadeSlide {
+  to { opacity: 0; transform: translateX(-8px); max-height: 0; padding: 0; overflow: hidden; }
+}
+.entry-text {
+  font-size: 13.5px; line-height: 1.65; color: var(--text); word-break: break-word;
+}
+.entry-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.chip {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .05em;
+  padding: 2px 7px; border-radius: 2px; border: 1px solid var(--bdr2);
+  color: var(--dim); background: var(--sur2); flex-shrink: 0; text-transform: uppercase;
+}
+.chip.taglish { color: var(--taglish); border-color: rgba(245,158,11,.22); background: rgba(245,158,11,.05); }
+.chip.tagalog  { color: var(--tagalog); border-color: rgba(96,165,250,.22);  background: rgba(96,165,250,.05); }
+.chip.english  { color: var(--english); border-color: rgba(167,139,250,.22); background: rgba(167,139,250,.05); }
+
+/* ── DELETE BUTTON ── */
+.del-btn {
+  font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .06em;
+  padding: 2px 8px; border: 1px solid rgba(248,113,113,.2);
+  background: transparent; color: var(--neg); cursor: pointer;
+  border-radius: 2px; transition: all .12s; text-transform: uppercase;
+  opacity: 0; transition: opacity .15s, background .13s, border-color .13s;
+  white-space: nowrap;
+}
+.del-btn:hover { background: var(--neg-bg); border-color: rgba(248,113,113,.45); opacity: 1 !important; }
+
+/* ── UNDO TOAST ── */
+.undo-toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(60px);
+  background: var(--sur3); border: 1px solid var(--bdr3); border-radius: var(--r);
+  font-family: var(--mono); font-size: 11px; color: var(--text);
+  padding: 10px 18px; display: flex; align-items: center; gap: 14px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.4); transition: transform .22s ease; z-index: 999;
+  white-space: nowrap;
+}
+.undo-toast.visible { transform: translateX(-50%) translateY(0); }
+.undo-btn {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .08em;
+  padding: 3px 11px; border: 1px solid var(--warn); background: var(--warn-bg);
+  color: var(--warn); cursor: pointer; border-radius: 2px; text-transform: uppercase;
+  transition: background .13s;
+}
+.undo-btn:hover { background: rgba(251,191,36,.14); }
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; color: var(--dim);
+  font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+  text-transform: uppercase; padding: 40px; text-align: center;
+}
+.empty-state .icon { font-size: 28px; opacity: .3; }
+.empty-state p { line-height: 1.8; max-width: 300px; }
+
+/* ── PAGINATION ── */
+.pagination {
+  padding: 10px 20px; border-top: 1px solid var(--bdr);
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+}
+.page-btn {
+  font-family: var(--mono); font-size: 10px; padding: 4px 10px;
+  border: 1px solid var(--bdr2); background: var(--sur2); color: var(--muted);
+  cursor: pointer; border-radius: var(--r); transition: all .13s;
+}
+.page-btn:hover { color: var(--text); border-color: var(--bdr3); background: var(--sur3); }
+.page-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; }
+.page-btn:disabled { opacity: .25; cursor: not-allowed; }
+.page-gap { color: var(--dim); padding: 0 2px; }
+
+/* ── ABOUT ── */
+.about-pane { padding: 14px 20px; }
+.about-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--mono); font-size: 10px; color: var(--dim);
+  letter-spacing: .04em; padding: 3px 0;
+}
+.about-row span { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="h-left">
+    <div>
+      <div class="wordmark">TAGCOL</div>
+      <div class="wordmark-sub">REDDIT</div>
+    </div>
+    <div class="vdiv"></div>
+    <div class="badge reddit-badge">r/ scraper</div>
+    <div class="badge">lingua · no api</div>
+  </div>
+  <div class="h-right" id="headerStats" style="display:none">
+    <div class="stat-pill">SCRAPED <span id="hTotal">0</span></div>
+    <div class="vdiv"></div>
+    <div class="stat-pill">KEPT <span id="hKept">0</span></div>
+    <div class="vdiv"></div>
+    <div class="stat-pill"><span class="c-taglish" id="hTaglish">0</span> TAGLISH</div>
+    <div class="stat-pill"><span class="c-tagalog" id="hTagalog">0</span> TAGALOG</div>
+    <div class="stat-pill"><span class="c-english" id="hEnglish">0</span> ENGLISH</div>
+  </div>
+</header>
+
+<!-- ── APP ── -->
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+
+    <div class="pane">
+      <div class="pane-lbl">Reddit URL</div>
+      <input type="text" id="urlInput" class="url-input"
+        placeholder="reddit.com/r/sub or post URL…" autocomplete="off" spellcheck="false">
+      <div class="url-examples">
+        <div class="url-ex-lbl">ACCEPTS</div>
+        <div class="url-ex">
+          <span>subreddit →</span> reddit.com/r/Philippines<br>
+          <span>post →</span> reddit.com/r/sub/comments/abc/…
+        </div>
+      </div>
+      <div class="limit-row">
+        <span class="limit-lbl">LIMIT</span>
+        <input type="number" id="limitInput" class="limit-input" placeholder="0" min="0" value="0">
+        <span class="limit-hint">0 = all</span>
+      </div>
+      <div class="err-banner" id="errBanner"><span id="errMsg">Error</span></div>
+      <button class="btn btn-primary" id="scrapeBtn" onclick="startScrape()">
+        ▶ &nbsp;Scrape Comments
+      </button>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill indeterminate" id="progressBar"></div>
+        </div>
+        <div class="progress-text" id="progressText">Connecting…</div>
+      </div>
+      <div class="source-tag" id="sourceTag"></div>
+    </div>
+
+    <!-- Language Filter -->
+    <div class="pane" id="filterPane" style="display:none">
+      <div class="pane-lbl">Filter Language</div>
+      <div class="lang-filters">
+        <div class="fchip active-all" data-lang="all" onclick="setFilter('all')">
+          ALL <span class="fchip-count" id="cAll">0</span>
+        </div>
+        <div class="fchip" data-lang="taglish" onclick="setFilter('taglish')">
+          TAGLISH <span class="fchip-count" id="cTaglish">0</span>
+        </div>
+        <div class="fchip" data-lang="tagalog" onclick="setFilter('tagalog')">
+          TAGALOG <span class="fchip-count" id="cTagalog">0</span>
+        </div>
+        <div class="fchip" data-lang="english" onclick="setFilter('english')">
+          ENGLISH <span class="fchip-count" id="cEnglish">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div class="pane" id="exportPane" style="display:none">
+      <div class="pane-lbl">Export</div>
+      <button class="btn btn-dl" id="dlBtn" onclick="downloadTxt()">
+        ↓ &nbsp;Download .txt
+      </button>
+      <button class="btn btn-clear" onclick="clearAll()">
+        ✕ &nbsp;Clear Session
+      </button>
+    </div>
+
+    <!-- About -->
+    <div class="about-pane">
+      <div class="about-row">Scraper    <span>Reddit .json (no API)</span></div>
+      <div class="about-row">Lang detect <span>Lingua · heuristics</span></div>
+      <div class="about-row">Delete     <span>permanent (session)</span></div>
+      <div class="about-row">Output     <span>clean .txt</span></div>
+      <div class="about-row">Port       <span>5001</span></div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <div class="main-area">
+
+    <!-- Toolbar -->
+    <div class="toolbar" id="toolbar" style="display:none">
+      <div class="toolbar-left">
+        <div class="entry-count">
+          <span class="hi" id="showingCount">0</span> comments
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn-del-filtered" id="delFilteredBtn" onclick="deleteFiltered()"
+          title="Delete all currently visible comments">
+          ✕ Delete Visible
+        </button>
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" class="search-input" id="searchInput"
+            placeholder="Search…" oninput="onSearch()">
+        </div>
+      </div>
+    </div>
+
+    <!-- Entries -->
+    <div class="entries" id="entriesList"></div>
+
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState">
+      <div class="icon">◈</div>
+      <p>Paste a Reddit URL and hit<br>Scrape Comments to begin.</p>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" id="paginationBar" style="display:none">
+      <button class="page-btn" id="prevBtn" onclick="changePage(-1)">← Prev</button>
+      <div id="pageNumbers" style="display:flex;gap:4px"></div>
+      <button class="page-btn" id="nextBtn" onclick="changePage(1)">Next →</button>
+      <span style="margin-left:auto;color:var(--dim)" id="pageInfo"></span>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── UNDO TOAST ── -->
+<div class="undo-toast" id="undoToast">
+  <span id="undoMsg">1 comment deleted</span>
+  <button class="undo-btn" onclick="undoDelete()">↩ Undo</button>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────────
+let allComments   = [];   // full session data — source of truth
+let filtered      = [];   // after lang filter + search
+let currentFilter = 'all';
+let searchQuery   = '';
+let currentPage   = 1;
+const PAGE_SIZE   = 100;
+
+// Undo stack — stores {comments, count, label}
+let undoStack     = null;
+let undoTimer     = null;
+
+// ── Scrape ────────────────────────────────────────────────────────────────────
+async function startScrape() {
+  const url   = document.getElementById('urlInput').value.trim();
+  const limit = parseInt(document.getElementById('limitInput').value) || 0;
+
+  hideError();
+  if (!url) { showError('Please paste a Reddit URL.'); return; }
+  if (!/reddit\.com|r\//.test(url)) { showError('Does not look like a Reddit URL.'); return; }
+
+  setScraping(true);
+  showProgress('Fetching from Reddit…');
+  document.getElementById('headerStats').style.display = 'none';
+  document.getElementById('sourceTag').classList.remove('visible');
+  hideResults();
+
+  try {
+    const res  = await fetch('/api/scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, limit })
+    });
+    const data = await res.json();
+
+    if (!res.ok || data.error) {
+      showError(data.error || 'Unknown error.');
+      setScraping(false);
+      hideProgress();
+      return;
+    }
+
+    allComments = data.comments.map((c, i) => ({ ...c, id: i }));
+    updateHeaderStats(data);
+
+    // Show source tag
+    const st = document.getElementById('sourceTag');
+    st.textContent = data.source;
+    st.classList.add('visible');
+
+    applyFilters();
+    showUI();
+
+  } catch (e) {
+    showError('Request failed. Is the Flask server running on port 5001?');
+  }
+
+  setScraping(false);
+  hideProgress();
+}
+
+// ── Delete single comment ─────────────────────────────────────────────────────
+function deleteComment(id) {
+  const entry = document.querySelector(`.entry[data-id="${id}"]`);
+  if (entry) {
+    entry.classList.add('deleting');
+    setTimeout(() => entry.remove(), 220);
+  }
+
+  // Save undo snapshot
+  undoStack = { comments: [...allComments], count: 1, label: '1 comment' };
+  allComments = allComments.filter(c => c.id !== id);
+
+  showUndo(`1 comment deleted`);
+  applyFilters(true); // silent re-filter (don't re-render immediately — animation plays)
+  setTimeout(() => { applyFilters(); }, 230);
+}
+
+// ── Delete all visible (filtered) comments ───────────────────────────────────
+function deleteFiltered() {
+  const visibleIds = new Set(filtered.map(c => c.id));
+  const count      = visibleIds.size;
+  if (!count) return;
+
+  undoStack = { comments: [...allComments], count, label: `${count} comment${count > 1 ? 's' : ''}` };
+  allComments = allComments.filter(c => !visibleIds.has(c.id));
+
+  showUndo(`${count} comment${count > 1 ? 's' : ''} deleted`);
+  applyFilters();
+  updateCounts();
+}
+
+// ── Undo ──────────────────────────────────────────────────────────────────────
+function undoDelete() {
+  if (!undoStack) return;
+  allComments = undoStack.comments;
+  undoStack   = null;
+  hideUndo();
+  applyFilters();
+  updateCounts();
+}
+
+function showUndo(msg) {
+  clearTimeout(undoTimer);
+  document.getElementById('undoMsg').textContent = msg;
+  document.getElementById('undoToast').classList.add('visible');
+  undoTimer = setTimeout(() => {
+    hideUndo();
+    undoStack = null;
+  }, 5000);
+}
+function hideUndo() {
+  document.getElementById('undoToast').classList.remove('visible');
+}
+
+// ── Filter + Search ───────────────────────────────────────────────────────────
+function setFilter(lang) {
+  currentFilter = lang;
+  currentPage   = 1;
+  document.querySelectorAll('.fchip').forEach(c => {
+    c.className = 'fchip';
+    if (c.dataset.lang === lang) c.classList.add(`active-${lang}`);
+  });
+  applyFilters();
+}
+
+function onSearch() {
+  searchQuery = document.getElementById('searchInput').value.toLowerCase();
+  currentPage = 1;
+  applyFilters();
+}
+
+function applyFilters(silent = false) {
+  filtered = allComments.filter(c => {
+    const langMatch = currentFilter === 'all' || c.lang === currentFilter;
+    const textMatch = !searchQuery || c.text.toLowerCase().includes(searchQuery);
+    return langMatch && textMatch;
+  });
+  if (!silent) {
+    renderPage();
+    renderPagination();
+  }
+  updateCounts();
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderPage() {
+  const list  = document.getElementById('entriesList');
+  const empty = document.getElementById('emptyState');
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const slice = filtered.slice(start, start + PAGE_SIZE);
+
+  document.getElementById('showingCount').textContent = filtered.length.toLocaleString();
+
+  if (!slice.length) {
+    list.innerHTML = '';
+    empty.style.display = 'flex';
+    empty.querySelector('p').textContent =
+      allComments.length
+        ? 'No comments match this filter.'
+        : 'All comments were deleted or filtered out.';
+    return;
+  }
+
+  empty.style.display = 'none';
+  list.innerHTML = slice.map(c => `
+    <div class="entry lang-${c.lang}" data-id="${c.id}">
+      <div class="entry-text">${escHtml(c.text)}</div>
+      <div class="entry-right">
+        <div class="chip ${c.lang}">${c.lang}</div>
+        <button class="del-btn" onclick="deleteComment(${c.id})">✕ del</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderPagination() {
+  const bar      = document.getElementById('paginationBar');
+  const total    = filtered.length;
+  const maxPages = Math.ceil(total / PAGE_SIZE);
+  if (maxPages <= 1) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+
+  const nums = document.getElementById('pageNumbers');
+  nums.innerHTML = '';
+  let pages = [];
+  if (maxPages <= 7) {
+    pages = Array.from({ length: maxPages }, (_, i) => i + 1);
+  } else {
+    pages = [1];
+    if (currentPage > 3) pages.push('…');
+    for (let i = Math.max(2, currentPage - 1); i <= Math.min(maxPages - 1, currentPage + 1); i++) pages.push(i);
+    if (currentPage < maxPages - 2) pages.push('…');
+    pages.push(maxPages);
+  }
+  pages.forEach(p => {
+    nums.innerHTML += p === '…'
+      ? `<span class="page-gap">…</span>`
+      : `<button class="page-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">${p}</button>`;
+  });
+  document.getElementById('prevBtn').disabled = currentPage <= 1;
+  document.getElementById('nextBtn').disabled = currentPage >= maxPages;
+  document.getElementById('pageInfo').textContent =
+    `${((currentPage-1)*PAGE_SIZE+1).toLocaleString()}–${Math.min(currentPage*PAGE_SIZE,total).toLocaleString()} of ${total.toLocaleString()}`;
+}
+
+function goToPage(p) {
+  currentPage = p; renderPage(); renderPagination();
+  document.getElementById('entriesList').scrollTop = 0;
+}
+function changePage(dir) {
+  const maxPages = Math.ceil(filtered.length / PAGE_SIZE);
+  currentPage = Math.max(1, Math.min(maxPages, currentPage + dir));
+  renderPage(); renderPagination();
+  document.getElementById('entriesList').scrollTop = 0;
+}
+
+// ── Download ──────────────────────────────────────────────────────────────────
+async function downloadTxt() {
+  const toExport = currentFilter === 'all'
+    ? allComments
+    : allComments.filter(c => c.lang === currentFilter);
+
+  if (!toExport.length) return;
+
+  const res = await fetch('/api/download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ comments: toExport })
+  });
+  if (!res.ok) { showError('Download failed.'); return; }
+
+  const blob = await res.blob();
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `tagcol_reddit_${currentFilter}.txt`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ── UI Helpers ────────────────────────────────────────────────────────────────
+function showError(msg) {
+  document.getElementById('errMsg').textContent = msg;
+  document.getElementById('errBanner').classList.add('visible');
+  document.getElementById('urlInput').classList.add('error');
+}
+function hideError() {
+  document.getElementById('errBanner').classList.remove('visible');
+  document.getElementById('urlInput').classList.remove('error');
+}
+function showProgress(msg) {
+  document.getElementById('progressWrap').classList.add('visible');
+  document.getElementById('progressText').textContent = msg;
+}
+function hideProgress() {
+  document.getElementById('progressWrap').classList.remove('visible');
+}
+function setScraping(state) {
+  const btn = document.getElementById('scrapeBtn');
+  btn.disabled    = state;
+  btn.textContent = state ? '◌  Scraping…' : '▶  Scrape Comments';
+}
+function showUI() {
+  document.getElementById('filterPane').style.display = '';
+  document.getElementById('exportPane').style.display = '';
+  document.getElementById('toolbar').style.display    = '';
+  document.getElementById('emptyState').style.display = 'none';
+}
+function hideResults() {
+  document.getElementById('filterPane').style.display    = 'none';
+  document.getElementById('exportPane').style.display    = 'none';
+  document.getElementById('toolbar').style.display       = 'none';
+  document.getElementById('paginationBar').style.display = 'none';
+  document.getElementById('entriesList').innerHTML       = '';
+  document.getElementById('emptyState').style.display   = 'flex';
+  document.getElementById('emptyState').querySelector('p').textContent =
+    'Paste a Reddit URL and hit\nScrape Comments to begin.';
+}
+function clearAll() {
+  allComments = []; filtered = []; currentFilter = 'all'; searchQuery = ''; currentPage = 1;
+  undoStack = null; hideUndo();
+  document.getElementById('urlInput').value    = '';
+  document.getElementById('searchInput').value = '';
+  document.querySelectorAll('.fchip').forEach(c => c.className = 'fchip');
+  document.querySelector('[data-lang="all"]').classList.add('active-all');
+  document.getElementById('sourceTag').classList.remove('visible');
+  hideResults();
+  document.getElementById('headerStats').style.display = 'none';
+  updateCounts();
+  hideError();
+}
+function updateHeaderStats(data) {
+  document.getElementById('hTotal').textContent   = (data.total_scraped || 0).toLocaleString();
+  document.getElementById('hKept').textContent    = (data.total_kept   || 0).toLocaleString();
+  document.getElementById('hTaglish').textContent = (data.counts?.taglish || 0).toLocaleString();
+  document.getElementById('hTagalog').textContent = (data.counts?.tagalog || 0).toLocaleString();
+  document.getElementById('hEnglish').textContent = (data.counts?.english || 0).toLocaleString();
+  document.getElementById('headerStats').style.display = '';
+  updateCounts();
+}
+function updateCounts() {
+  const counts = langCounts(allComments);
+  document.getElementById('cAll').textContent     = allComments.length.toLocaleString();
+  document.getElementById('cTaglish').textContent = counts.taglish.toLocaleString();
+  document.getElementById('cTagalog').textContent = counts.tagalog.toLocaleString();
+  document.getElementById('cEnglish').textContent = counts.english.toLocaleString();
+}
+function langCounts(comments) {
+  const c = { taglish: 0, tagalog: 0, english: 0 };
+  (comments || []).forEach(x => { if (c[x.lang] !== undefined) c[x.lang]++; });
+  return c;
+}
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+          .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startScrape();
+});
+</script>
+</body>
+</html>
